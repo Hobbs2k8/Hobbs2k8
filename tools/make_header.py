@@ -89,18 +89,32 @@ def hill():
     return ink(HILL, 3, 0.8, taper=False)
 
 
-def tree(x=58, y=62):
-    out = ink([(x, y), (x + 2, y - 18), (x - 1, y - 40)], 3.6)
-    for a in ([(x + 1, y - 18), (x + 12, y - 28), (x + 15, y - 38)], [(x, y - 26), (x - 11, y - 34), (x - 13, y - 45)],
-              [(x, y - 38), (x + 6, y - 47), (x + 6, y - 54)], [(x + 12, y - 28), (x + 20, y - 30)]):
-        out += ink(a, 1.9)
+def woods():
+    """Heavy old trunks, too tall for the picture."""
+    out = ''
+    for x, lean, w in ((14, -5, 13), (43, 6, 8), (70, 3, 4.5)):
+        out += ink([(x, 64), (x + lean * 0.3, 30), (x + lean * 0.7, -6), (x + lean, -40)], w, 1, taper=False)
+        out += ink([(x - w * 0.9, 65), (x, 60), (x + w * 0.9, 64)], 3)
+    for b in ([(45, 26), (56, 14), (59, 2)], [(12, 18), (25, 6), (28, -8)], [(71, 20), (82, 10), (92, 9)], [(80, 12), (85, 2)]):
+        out += ink(b, 2.6)
     return out
 
 
 def tufts():
     out = ''
-    for x, y in ((300, 208), (170, 178), (92, 122), (250, 246), (640, 246), (420, 240), (842, 246)):
+    for x, y in ((215, 196), (420, 246), (668, 250)):
         out += ink([(x, y), (x + rnd.uniform(16, 26), y + 2)], 1.5)
+    return out
+
+
+def flying_snow():
+    out = ''
+    for x, y, r in ((-29, -5, 6), (-40, -10, 8), (-52, -5, 6), (-47, -21, 5)):
+        x, y = x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2)
+        puff = [(x + r * math.cos(a * 0.6), y - r * 0.8 * math.sin(a * 0.6)) for a in range(-1, 7)]
+        out += blob(curve(puff, 2)) + ink(puff, 1.7, 0.3, step=2)
+    for x, y in ((-34, -24), (-60, -16), (-58, -28), (30, -14)):
+        out += dot(round(x + rnd.uniform(-3, 3), 1), round(y + rnd.uniform(-3, 3), 1), 1.2)
     return out
 
 
@@ -206,15 +220,30 @@ def boil(draw):
     return out
 
 
+def ride_path():
+    return [p for p in curve(HILL, 4) if 112 <= p[0] <= 506]
+
+
+def when(u):
+    """How far through the loop (in %) the sled is once it has covered u of the hill."""
+    return 34 + 16 * (0.55 * math.sqrt(u) + 0.45 * u)
+
+
+def trail():
+    """The groove it leaves, drawn in as it goes."""
+    d = 'M' + 'L'.join(f'{x - 6:.1f} {y + 7 + math.sin(i * 0.9):.1f}' for i, (x, y) in enumerate(ride_path()[:-5]))
+    return f'<path class="trail" pathLength="100" d="{d}" fill="none" stroke="{{ink}}" stroke-width="1.3" stroke-linecap="round"/>'
+
+
 def sled_ride():
     """Keyframes that follow the hill: sit there thinking about it, go, regret it, start over."""
-    path = [p for p in curve(HILL, 4) if 112 <= p[0] <= 506]
+    path = ride_path()
     frames = []
     for i, (x, y) in enumerate(path):
         a, b = path[max(0, i - 3)], path[min(len(path) - 1, i + 3)]
         angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
         u = i / (len(path) - 1)
-        t = 34 + 16 * (0.55 * math.sqrt(u) + 0.45 * u)
+        t = when(u)
         if i % 3 == 0 or i == len(path) - 1:
             frames.append((t, f'transform:translate({x:.1f}px,{y:.1f}px) rotate({angle:.1f}deg)'))
     start, end = frames[0][1], frames[-1][1]
@@ -224,7 +253,7 @@ def sled_ride():
 
 
 def rider():
-    calm, whee = boil(lambda: kid(False)), boil(lambda: kid(True))
+    calm, whee = boil(lambda: kid(False)), boil(lambda: flying_snow() + kid(True))
     return f'<g class="calm">{calm}</g><g class="whee">{whee}</g>'
 
 
@@ -244,6 +273,7 @@ def thought(x=777, y=112):
 
 
 ride, parked = sled_ride()
+groove = ''.join(f'{when(u / 8):.2f}%{{stroke-dashoffset:{100 - u * 12.5:g};opacity:1}}' for u in range(1, 9))
 STYLE = f'''
 .take{{animation:take .66s steps(1) infinite;opacity:0}}
 .t1{{animation-delay:-.44s}}.t2{{animation-delay:-.22s}}
@@ -253,6 +283,8 @@ STYLE = f'''
 .calm{{animation:calm 16s steps(1) infinite}}.whee{{animation:whee 16s steps(1) infinite;opacity:0}}
 @keyframes calm{{0%{{opacity:1}}35%{{opacity:0}}53%,100%{{opacity:1}}}}
 @keyframes whee{{0%{{opacity:0}}35%{{opacity:1}}53%,100%{{opacity:0}}}}
+.trail{{stroke-dasharray:100;animation:trail 16s linear infinite;opacity:0}}
+@keyframes trail{{0%,34%{{stroke-dashoffset:100;opacity:0}}34.1%{{stroke-dashoffset:100;opacity:1}}{groove}90%{{stroke-dashoffset:0;opacity:1}}96%,100%{{stroke-dashoffset:0;opacity:0}}}}
 .page{{animation:page 16s linear infinite;opacity:0}}
 @keyframes page{{0%,36%{{opacity:0;transform:none}}38%{{opacity:1;transform:translate(0,-10px)}}44%{{transform:translate(12px,6px)}}50%{{opacity:1;transform:translate(2px,20px)}}56%,100%{{opacity:0;transform:translate(12px,34px)}}}}
 .dot{{animation:dot 2.4s steps(1) infinite}}
@@ -260,8 +292,8 @@ STYLE = f'''
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.t0{{opacity:1}}}}
 '''
 
-scene = boil(lambda: tree() + hill() + tufts() + box() + snowman())
-scene += loose_pages() + thought() + f'<g class="sled">{boil(sled)}{rider()}</g>'
+scene = boil(lambda: woods() + hill() + tufts() + box() + snowman())
+scene += trail() + loose_pages() + thought() + f'<g class="sled">{boil(sled)}{rider()}</g>'
 
 assets = Path(__file__).resolve().parent.parent / 'assets'
 for name, colors in THEMES.items():
