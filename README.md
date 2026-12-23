@@ -5,7 +5,7 @@
 
 <div align="center">
 
-hey, i'm arnav.
+i'm arnav.
 
 local models, research, fintech. mostly unsupervised.
 
