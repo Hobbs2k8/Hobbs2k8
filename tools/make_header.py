@@ -10,7 +10,9 @@ THEMES = {
     'light': dict(ink='#1f2328', page='#ffffff', red='#d93f2e', face='#ffffff', hair='#1f2328'),
 }
 HILL = [(-10, 66), (60, 60), (130, 66), (185, 104), (225, 118), (262, 112), (312, 146), (352, 168),
-        (386, 160), (430, 196), (480, 218), (560, 222), (700, 220), (800, 224), (890, 220)]
+        (378, 160), (394, 150), (402, 172), (428, 204), (480, 219), (560, 222), (700, 220), (800, 224), (890, 220)]
+LIP = 394         # where the hill runs out
+CRASH = (630, 186)
 rnd = random.Random()
 
 
@@ -126,6 +128,12 @@ def dog(going):
     out += pen([(16, -26), (19, -19), (20, -12), (25, -12)], 2.2)
     for x, y in ((3, -25), (6, -19), (9, -29)):                      # shag
         out += f'<path d="M{x} {y}l3 3" stroke="#1f2328" stroke-width="1.2" stroke-linecap="round"/>'
+    return out + dog_head(going)
+
+
+def dog_head(going):
+    pen = lambda pts, width, color='ink': ink(pts, width, 0.35, color=color, step=2)
+    out = ''
     head = [(8, -40), (10, -49), (18, -53), (25, -49), (34, -46), (37, -41), (32, -36), (22, -35), (13, -34), (8, -40)]
     out += blob(curve(head, 2), 'face') + pen(head, 2.2)
     if going:                                 # ears find out about wind
@@ -160,10 +168,15 @@ def kid(going):
     else:
         out += pen([(-1, -43), (6, -39), (16, -40)], 2.6) + dot(17, -40, 2.6)
 
-    hx, hy = 1, -58
+    return out + kid_head(1, -58, going)
+
+
+def kid_head(hx, hy, going):
+    pen = lambda pts, width, color='ink': ink(pts, width, 0.25, color=color, step=2)
+    out = ''
     face = [(hx + 10 * math.cos(a * 0.42), hy + 9.5 * math.sin(a * 0.42)) for a in range(16)]
     out += blob(curve(face, 2), 'face') + pen(face, 1.9)
-    out += pen([(-6, -48), (0, -46), (7, -48)], 5.5, 'red')
+    out += pen([(hx - 7, hy + 10), (hx - 1, hy + 12), (hx + 6, hy + 10)], 5.5, 'red')
     # a floppy mop that has never met a comb
     up = 2.5 if going else 0
     mop = [(hx + 9, hy - 4), (hx + 5, hy - 3), (hx + 2, hy - 6), (hx - 2, hy - 2), (hx - 4, hy - 3), (hx - 6, hy + 3),
@@ -191,6 +204,47 @@ def snowman(x=676, y=222):
     return out + dot(x + 1, y - 52) + dot(x + 2, y - 43)
 
 
+def legs_up(x=676, y=222):
+    """All that's left to see."""
+    out = ''
+    for a, b in ((-20, -26), (-6, -3)):
+        leg = [(x + a, y - 30), (x + a + 1, y - 48), (x + b, y - 62)]
+        out += ink(leg, 8, 0.2, taper=False, step=2) + ink(leg, 4.6, 0.2, color='page', taper=False, step=2)
+        out += ink([(x + b - 2, y - 63), (x + b + 8, y - 65)], 5.5, 0.2, taper=False, step=2)
+    out += ink([(x + 24, y - 24), (x + 32, y - 46), (x + 44, y - 53), (x + 41, y - 60)], 4.6, 0.4, color='red')     # tail
+    return out
+
+
+def heads_up(x=676, y=222):
+    out = kid_head(x - 24, y - 53, True)
+    cap = [(x - 36, y - 62), (x - 32, y - 71), (x - 22, y - 74), (x - 13, y - 69), (x - 12, y - 63), (x - 23, y - 66), (x - 36, y - 62)]
+    out += blob(curve(cap, 2)) + ink(cap, 1.8, 0.3, step=2)
+    carrot = ink([(27, -37), (38, -35), (50, -31)], 5, 0.2, color='red', step=2)          # finders keepers
+    return out + f'<g transform="translate({x + 2} {y - 8})">{dog_head(False)}{carrot}</g>'
+
+
+def pile(x=676, y=222):
+    top = [(x - 74, y + 1), (x - 58, y - 12), (x - 44, y - 30), (x - 24, y - 38), (x - 4, y - 35), (x + 14, y - 39),
+           (x + 36, y - 33), (x + 50, y - 14), (x + 66, y + 1)]
+    out = blob(curve(top)) + ink(top, 2.6)
+    out += ink([(x - 34, y - 21), (x - 24, y - 26), (x - 12, y - 24)], 1.7) + ink([(x + 18, y - 9), (x + 32, y - 12), (x + 42, y - 7)], 1.7)
+    out += ink([(x + 40, y - 22), (x + 56, y - 38), (x + 66, y - 41)], 2.2) + ink([(x + 56, y - 38), (x + 57, y - 48)], 1.7)
+    out += ink([(x - 50, y - 16), (x - 66, y - 26), (x - 78, y - 24)], 2.2) + ink([(x - 66, y - 26), (x - 72, y - 34)], 1.7)
+    return out + dot(x - 92, y - 1, 2.6) + dot(x + 78, y - 1, 2)
+
+
+def burst():
+    """Drawn around 0,0 and blown outward."""
+    out = ''
+    for i in range(13):
+        a, far = i * 0.483 + rnd.uniform(-0.12, 0.12), (34, 52, 43)[i % 3]
+        x, y, r = far * math.cos(a), far * 0.85 * math.sin(a) - 8, (8, 4, 6)[i % 3]
+        lump = [(x + r * math.cos(k * 0.7), y + r * 0.85 * math.sin(k * 0.7)) for k in range(10)]
+        out += blob(curve(lump, 2)) + ink(lump, 1.8, 0.4, step=2)
+        out += ink([(x * 1.35, y * 1.35), (x * 1.65, y * 1.65)], 2)
+    return out
+
+
 # ---------- putting it together ----------
 def boil(draw):
     """Three takes of the same drawing, flicked through, so the ink feels alive."""
@@ -202,43 +256,58 @@ def boil(draw):
 
 
 def ride_path():
-    return [p for p in curve(HILL, 4) if 122 <= p[0] <= 575]
+    return [p for p in curve(HILL, 4) if 122 <= p[0] <= LIP]
+
+
+GO, JUMP, SMACK, DIG = 34, 42, 49, 62        # the story, in % of the loop
 
 
 def when(u):
-    """How far through the loop (in %) the sled is once it has covered u of the hill."""
-    return 34 + 16 * (0.55 * math.sqrt(u) + 0.45 * u)
+    """When the sled has covered u of the hill."""
+    return GO + (JUMP - GO) * (0.55 * math.sqrt(u) + 0.45 * u)
 
 
 def trail():
-    """The groove it leaves, drawn in as it goes."""
-    d = 'M' + 'L'.join(f'{x - 6:.1f} {y + 7 + math.sin(i * 0.9):.1f}' for i, (x, y) in enumerate(ride_path()[:-5]))
+    """The groove it leaves, drawn in as it goes. Stops where the hill does."""
+    d = 'M' + 'L'.join(f'{x - 6:.1f} {y + 7 + math.sin(i * 0.9):.1f}' for i, (x, y) in enumerate(ride_path()[:-1]))
     return f'<path class="trail" pathLength="100" d="{d}" fill="none" stroke="{{ink}}" stroke-width="1.3" stroke-linecap="round"/>'
 
 
 def sled_ride():
-    """Keyframes that follow the hill: sit there thinking about it, go, regret it, start over."""
+    """Keyframes: sit there thinking about it, go, leave the ground, meet the snowman."""
     path = ride_path()
     frames = []
     for i, (x, y) in enumerate(path):
         a, b = path[max(0, i - 3)], path[min(len(path) - 1, i + 3)]
         angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-        u = i / (len(path) - 1)
-        t = when(u)
         if i % 3 == 0 or i == len(path) - 1:
-            frames.append((t, f'transform:translate({x:.1f}px,{y:.1f}px) rotate({angle:.1f}deg)'))
-    start, end = frames[0][1], frames[-1][1]
-    rows = [f'0%{{{start};opacity:0}}4%,34%{{{start};opacity:1}}']
-    rows += [f'{t:.2f}%{{{f};opacity:1}}' for t, f in frames[1:]]
-    return ''.join(rows) + f'93%{{{end};opacity:1}}97%,100%{{{end};opacity:0}}', start
+            frames.append((when(i / (len(path) - 1)), x, y, angle))
+    x0, y0 = path[-1]
+    fall = 290                                # gravity
+    lift = fall - (CRASH[1] - y0)
+    for i in range(1, 15):
+        u = i / 14
+        angle = 0.7 * math.degrees(math.atan2(2 * fall * u - lift, CRASH[0] - x0))
+        frames.append((JUMP + (SMACK - JUMP) * u, x0 + (CRASH[0] - x0) * u, y0 - lift * u + fall * u * u, angle))
+    spots = [(t, f'transform:translate({x:.1f}px,{y:.1f}px) rotate({a:.1f}deg)') for t, x, y, a in frames]
+    start, end = spots[0][1], spots[-1][1]
+    rows = [f'0%{{{start};opacity:0}}4%,{GO}%{{{start};opacity:1}}']
+    rows += [f'{t:.2f}%{{{f};opacity:1}}' for t, f in spots[1:]]
+    return ''.join(rows) + f'{SMACK + 0.3}%,99.9%{{{end};opacity:0}}100%{{{start};opacity:0}}', start
 
 
 def rider():
     def pair(going):
         return f'<g transform="translate(-19 16)">{kid(going)}</g>{dog(going)}'
 
-    calm, whee = boil(lambda: pair(False)), boil(lambda: flying_snow() + pair(True))
-    return f'<g class="calm">{calm}</g><g class="whee">{whee}</g>'
+    calm, whee = boil(lambda: pair(False)), boil(lambda: pair(True))
+    return f'<g class="spray">{boil(flying_snow)}</g><g class="calm">{calm}</g><g class="whee">{whee}</g>'
+
+
+def crash():
+    out = f'<g class="snowman">{boil(snowman)}</g>'
+    out += f'<g class="legs">{boil(legs_up)}</g><g class="heads">{boil(heads_up)}</g><g class="pile">{boil(pile)}</g>'
+    return out + f'<g transform="translate(672 172)"><g class="burst">{boil(burst)}</g></g>'
 
 
 ride, parked = sled_ride()
@@ -249,16 +318,27 @@ STYLE = f'''
 @keyframes take{{0%{{opacity:1}}33.4%,100%{{opacity:0}}}}
 .sled{{animation:ride 16s linear infinite;{parked}}}
 @keyframes ride{{{ride}}}
-.calm{{animation:calm 16s steps(1) infinite}}.whee{{animation:whee 16s steps(1) infinite;opacity:0}}
-@keyframes calm{{0%{{opacity:1}}35%{{opacity:0}}53%,100%{{opacity:1}}}}
-@keyframes whee{{0%{{opacity:0}}35%{{opacity:1}}53%,100%{{opacity:0}}}}
+.calm{{animation:calm 16s steps(1) infinite}}.whee{{animation:whee 16s steps(1) infinite;opacity:0}}.spray{{animation:spray 16s steps(1) infinite;opacity:0}}
+@keyframes calm{{0%{{opacity:1}}{GO + 1}%,100%{{opacity:0}}}}
+@keyframes whee{{0%{{opacity:0}}{GO + 1}%,100%{{opacity:1}}}}
+@keyframes spray{{0%{{opacity:0}}{GO + 1}%{{opacity:1}}{JUMP}%,100%{{opacity:0}}}}
+.snowman{{animation:snowman 16s linear infinite}}
+@keyframes snowman{{0%,{SMACK}%{{opacity:1}}{SMACK + 0.2}%,96%{{opacity:0}}100%{{opacity:1}}}}
+.pile{{animation:pile 16s linear infinite;opacity:0}}
+@keyframes pile{{0%,{SMACK}%{{opacity:0}}{SMACK + 0.2}%,92%{{opacity:1}}96%,100%{{opacity:0}}}}
+.legs{{animation:legs 16s linear infinite;opacity:0}}
+@keyframes legs{{0%,{SMACK}%{{opacity:0;transform:none}}{SMACK + 0.2}%,{DIG - 2}%{{opacity:1;transform:none}}{DIG - 1}%{{opacity:1;transform:translateY(34px)}}{DIG - 0.9}%,100%{{opacity:0;transform:translateY(34px)}}}}
+.heads{{animation:heads 16s linear infinite;opacity:0}}
+@keyframes heads{{0%,{DIG}%{{opacity:0;transform:translateY(42px)}}{DIG + 0.1}%{{opacity:1;transform:translateY(42px)}}{DIG + 1.5}%{{opacity:1;transform:translateY(-4px)}}{DIG + 2.2}%,92%{{opacity:1;transform:none}}96%,100%{{opacity:0;transform:none}}}}
+.burst{{animation:burst 16s linear infinite;opacity:0}}
+@keyframes burst{{0%,{SMACK - 0.1}%{{opacity:0;transform:scale(.4)}}{SMACK}%{{opacity:1;transform:scale(.6)}}{SMACK + 2}%{{opacity:1;transform:scale(1.25)}}{SMACK + 5}%,100%{{opacity:0;transform:scale(1.5)}}}}
 .trail{{stroke-dasharray:100;animation:trail 16s linear infinite;opacity:0}}
-@keyframes trail{{0%,34%{{stroke-dashoffset:100;opacity:0}}34.1%{{stroke-dashoffset:100;opacity:1}}{groove}90%{{stroke-dashoffset:0;opacity:1}}96%,100%{{stroke-dashoffset:0;opacity:0}}}}
+@keyframes trail{{0%,{GO}%{{stroke-dashoffset:100;opacity:0}}{GO + 0.1}%{{stroke-dashoffset:100;opacity:1}}{groove}90%{{stroke-dashoffset:0;opacity:1}}96%,100%{{stroke-dashoffset:0;opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.t0{{opacity:1}}}}
 '''
 
-scene = boil(lambda: woods() + hill() + tufts() + fence() + snowman())
-scene += trail() + f'<g class="sled">{boil(sled)}{rider()}</g>'
+scene = boil(lambda: woods() + hill() + tufts() + fence())
+scene += trail() + f'<g class="sled">{boil(sled)}{rider()}</g>' + crash()
 
 assets = Path(__file__).resolve().parent.parent / 'assets'
 for name, colors in THEMES.items():
