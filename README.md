@@ -1,10 +1,16 @@
-- 👋 Hi, I’m @Arnav Kakarala
-- 👀 I’m interested in ... AI
-- 🌱 I’m currently learning ... more about neural pathways
-- 💞️ I’m looking to collaborate on ... AI related Projects
-- 📫 How to reach me ... hobbs2k8yt@gmail.com
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/desk-dark.svg">
+  <img src="assets/desk-light.svg" alt="A pixel desk at night: papers, a small computer typing to itself, a warm mug, and a skyline that doubles as a price chart" width="100%">
+</picture>
 
-<!---
-Hobbs2k8/Hobbs2k8 is a ✨ special ✨ repository because its `README.md` (this file) appears on your GitHub profile.
-You can click the Preview link to take a look at your changes.
---->
+<br>
+
+<div align="center">
+
+hey, i'm arnav.
+
+lately it's local models, research, and fintech.
+
+<sub>[tally](https://github.com/Hobbs2k8/Tally) &nbsp;·&nbsp; [carpion](https://github.com/Hobbs2k8/Carpion) &nbsp;·&nbsp; [email](mailto:arnav.kakarala@gmail.com)</sub>
+
+</div>
