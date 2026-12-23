@@ -41,9 +41,9 @@ def ink(pts, width=2.4, wobble=0.7, smooth=True, color='ink', taper=True, step=5
         nx, ny = -(y1 - y0) / d, (x1 - x0) / d
         off = wobble * (math.sin(i * 0.55 + phase) + 0.6 * math.sin(i * 1.3 + phase2)) * 0.6
         u = i / max(1, len(dots) - 1)
-        w = width / 2 * (0.8 + 0.25 * math.sin(i * 0.3 + phase2))
+        w = width / 2 * (0.85 + 0.4 * math.sin(i * step * 0.045 + phase2))
         if taper:
-            w *= 0.4 + 0.6 * min(1, 5 * u, 5 * (1 - u))
+            w *= 0.15 + 0.85 * min(1, 6 * u, 2.5 * (1 - u))
         left.append(f'{x + nx * (off + w):.1f} {y + ny * (off + w):.1f}')
         right.append(f'{x + nx * (off - w):.1f} {y + ny * (off - w):.1f}')
     return f'<path fill="{{{color}}}" d="M{"L".join(left + right[::-1])}Z"/>'
@@ -64,26 +64,6 @@ def dot(x, y, r=1.7):
     return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{{ink}}"/>'
 
 
-LETTERS = {
-    'L': [[(0, 0), (0, 10), (5, 10)]],
-    'O': [[(3, 0), (0, 4), (1, 9), (4, 10), (6, 6), (5, 1), (2, 0)]],
-    'C': [[(6, 2), (3, 0), (0, 4), (1, 9), (4, 10), (6, 9)]],
-    'A': [[(0, 10), (3, 0), (6, 10)], [(1, 7), (5, 7)]],
-    'M': [[(0, 10), (1, 0), (3.5, 6), (6, 0), (7, 10)]],
-    'D': [[(0, 0), (0, 10), (4, 9), (6, 5), (4, 1), (0, 0)]],
-    'E': [[(5, 0), (0, 0), (0, 10), (5, 10)], [(0, 5), (4, 5)]],
-}
-
-
-def write(text, x, y, size=1.0):
-    out = ''
-    for ch in text:
-        for s in LETTERS.get(ch, []):
-            out += ink([(x + a * size, y + b * size) for a, b in s], 1.7, 0.25, smooth=False, taper=False)
-        x += (9.4 if ch == 'M' else 8.4) * size
-    return out
-
-
 # ---------- things ----------
 def hill():
     return ink(HILL, 3, 0.8, taper=False)
@@ -102,39 +82,66 @@ def woods():
 
 def tufts():
     out = ''
-    for x, y in ((215, 196), (420, 246), (668, 250)):
-        out += ink([(x, y), (x + rnd.uniform(16, 26), y + 2)], 1.5)
+    for x, y, w in ((215, 196, 26), (236, 201, 12), (420, 246, 30), (640, 250, 22), (668, 247, 34)):
+        out += ink([(x, y), (x + w / 2, y - 1), (x + w, y + 2)], 1.8)
+    return out
+
+
+def fence():
+    """What's left of one, wandering off to the right."""
+    out = ''
+    posts = ((752, 22, 5), (790, 18, 4.4), (823, 15, 3.8), (852, 12, 3.2))
+    for i, (x, tall, w) in enumerate(posts):
+        out += ink([(x, 224), (x + (2, -2, 1, 3)[i], 222 - tall)], w, 0.4, taper=False)
+    out += ink([(746, 208), (772, 211), (793, 208)], 2.2) + ink([(819, 212), (838, 213), (858, 212)], 1.8)
     return out
 
 
 def flying_snow():
     out = ''
-    for x, y, r in ((-29, -5, 6), (-40, -10, 8), (-52, -5, 6), (-47, -21, 5)):
+    for x, y, r in ((-38, -5, 6), (-49, -10, 8), (-62, -5, 6), (-56, -21, 5)):
         x, y = x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2)
         puff = [(x + r * math.cos(a * 0.6), y - r * 0.8 * math.sin(a * 0.6)) for a in range(-1, 7)]
         out += blob(curve(puff, 2)) + ink(puff, 1.7, 0.3, step=2)
-    for x, y in ((-34, -24), (-60, -16), (-58, -28), (30, -14)):
+    for x, y in ((-46, -26), (-70, -16), (-68, -28), (42, -14)):
         out += dot(round(x + rnd.uniform(-3, 3), 1), round(y + rnd.uniform(-3, 3), 1), 1.2)
     return out
 
 
 def sled():
     """Drawn at 0,0; that's the point that touches the snow."""
-    out = ''
-    for i in range(4):                       # overdue reading
-        dx = (-1, 2, 0, 3)[i]
-        y = -13 - i * 4
-        sheet = [(-15 + dx, y), (11 + dx, y), (11 + dx, y - 4), (-15 + dx, y - 4)]
-        out += blob(sheet) + ink(sheet + sheet[:1], 1.4, 0.3, smooth=False)
-    board = [(-22, -9), (17, -9), (17, -13), (-22, -13)]
-    out += blob(board, 'red')
-    out += ink([(-22, -11), (4, -11), (18, -12), (27, -17), (26, -23)], 4, 0.4, color='red')
-    out += ink([(-24, -1), (0, 0), (18, -2), (26, -9)], 2.2, 0.4)
-    return out + ink([(-14, -10), (-14, -1)], 1.8, 0.2) + ink([(9, -10), (9, -1)], 1.8, 0.2)
+    board = [(-36, -9), (24, -9), (24, -12), (-36, -13)]
+    out = blob(board, 'red') + ink([(-37, -11), (6, -11), (25, -12), (36, -18), (34, -25)], 4.4, 0.4, color='red')
+    out += ink([(-38, -1), (0, 0), (24, -2), (35, -10)], 2.4, 0.4)
+    return out + ink([(-22, -10), (-22, -1)], 1.8, 0.2) + ink([(14, -10), (14, -1)], 1.8, 0.2)
+
+
+def dog(going):
+    """Big, scruffy, up front. Has the better view."""
+    def pen(pts, width, color='ink', **k):
+        return ink(pts, width, 0.35, color=color, step=2, **k)
+
+    body = [(2, -13), (-1, -23), (4, -33), (12, -36), (20, -31), (22, -22), (21, -13), (2, -13)]
+    out = blob(curve(body, 2), 'face') + pen(body, 2.2)
+    out += pen([(16, -26), (19, -19), (20, -12), (25, -12)], 2.2)
+    for x, y in ((3, -25), (6, -19), (9, -29)):                      # shag
+        out += f'<path d="M{x} {y}l3 3" stroke="#1f2328" stroke-width="1.2" stroke-linecap="round"/>'
+    head = [(8, -40), (10, -49), (18, -53), (25, -49), (34, -46), (37, -41), (32, -36), (22, -35), (13, -34), (8, -40)]
+    out += blob(curve(head, 2), 'face') + pen(head, 2.2)
+    if going:                                 # ears find out about wind
+        ear = [(16, -52), (11, -59), (4, -62), (0, -58), (4, -53), (11, -47), (16, -52)]
+        tongue = [(29, -37), (26, -31), (20, -30)]
+        out += pen(tongue, 4.5, 'red')
+    else:
+        ear = [(15, -51), (8, -50), (5, -42), (6, -33), (11, -33), (14, -42), (15, -51)]
+    out += blob(curve(ear, 2), 'hair') + pen(ear, 1.8)
+    out += '<ellipse cx="36" cy="-44.5" rx="3.4" ry="2.7" fill="#1f2328" stroke="{ink}" stroke-width="1.2"/><circle cx="23" cy="-45" r="1.5" fill="#1f2328"/>'
+    out += '<path d="M35 -40q-5 3 -10 1.500" fill="none" stroke="#1f2328" stroke-width="1.3" stroke-linecap="round"/>'
+    return out
 
 
 def kid(going):
-    """Sitting on the papers. Polite until the sled moves."""
+    """Sitting down. Polite until the sled moves."""
     def pen(pts, width, color='ink', **k):
         return ink(pts, width, 0.25, color=color, step=2, **k)
 
@@ -148,10 +155,10 @@ def kid(going):
     coat = [(-9, -29), (-10, -38), (-6, -48), (3, -48), (7, -39), (6, -29), (-9, -29)]
     out += blob(curve(coat, 2)) + pen(coat, 2)
     if going:
-        out += pen([(-5, -44), (-13, -54), (-15, -66)], 2.6) + pen([(4, -44), (13, -53), (17, -64)], 2.6)
-        out += dot(-15, -68, 3) + dot(17.5, -66, 3)
+        out += pen([(-5, -44), (-13, -54), (-15, -66)], 2.6) + pen([(4, -44), (14, -56), (15, -72)], 2.6)
+        out += dot(-15, -68, 3) + dot(15, -74, 3)
     else:
-        out += pen([(-1, -43), (4, -38), (11, -37)], 2.6) + dot(12, -37, 2.6)
+        out += pen([(-1, -43), (6, -39), (16, -40)], 2.6) + dot(17, -40, 2.6)
 
     hx, hy = 1, -58
     face = [(hx + 10 * math.cos(a * 0.42), hy + 9.5 * math.sin(a * 0.42)) for a in range(16)]
@@ -173,41 +180,15 @@ def kid(going):
     return out
 
 
-def snowman(x=590, y=222):
-    out = ink([(x + 18, y - 48), (x + 34, y - 58), (x + 50, y - 55)], 2)      # sign arm
-    out += ball(x, y - 18, 27, 19) + ball(x + 2, y - 48, 19, 16) + ball(x - 1, y - 74, 14, 13)
-    # one glance at that hill
-    for ex in (-8, 2):
-        out += f'<circle cx="{x + ex}" cy="{y - 77}" r="3.6" fill="{{page}}" stroke="{{ink}}" stroke-width="1.3"/>'
-        out += dot(x + ex - 1.8, y - 76, 1.4)
-    out += ink([(x - 8, y - 66), (x - 4, y - 68), (x, y - 65), (x + 4, y - 67)], 1.7, 0.2)
-    out += ink([(x - 2, y - 72), (x - 13, y - 70)], 3, 0.2, color='red')
-    out += ink([(x - 16, y - 50), (x - 32, y - 66), (x - 30, y - 77)], 2) + ink([(x - 32, y - 66), (x - 40, y - 70)], 1.7)
-    out += dot(x + 1, y - 52) + dot(x + 2, y - 44)
-    for a, b in ((-7, 0), (0, 3), (5, -1)):                                   # hair, sort of
-        out += ink([(x + a, y - 86), (x + a + b, y - 97)], 1.6, 0.3)
-    # the sign: it only goes up
-    sx, sy = x + 46, y - 62
-    out += ink([(sx, sy + 26), (sx + 1, sy - 6)], 2.2)
-    sign = [(sx - 15, sy - 36), (sx + 23, sy - 39), (sx + 25, sy - 8), (sx - 14, sy - 6)]
-    out += blob(sign) + ink(sign + sign[:1], 2, 0.4, smooth=False)
-    out += ink([(sx - 9, sy - 13), (sx - 2, sy - 20), (sx + 4, sy - 16), (sx + 17, sy - 31)], 2.4, 0.2, False, 'red')
-    return out + ink([(sx + 10, sy - 31), (sx + 17, sy - 31), (sx + 17, sy - 24)], 2, 0.1, False, 'red')
-
-
-def box(x=722, y=223):
-    front = [(x, y - 1), (x + 2, y - 56), (x + 86, y - 58), (x + 85, y)]
-    side = [(x + 85, y), (x + 86, y - 58), (x + 106, y - 70), (x + 105, y - 14)]
-    top = [(x + 2, y - 56), (x + 86, y - 58), (x + 106, y - 70), (x + 24, y - 68)]
-    out = ''
-    for face in (side, top, front):
-        out += blob(face) + ink(face + face[:1], 2.4, 0.6, smooth=False)
-    out += write('LOCAL', x + 10, y - 47, 0.98) + write('MODEL', x + 9, y - 30, 0.98)
-    out += f'<circle cx="{x + 69}" cy="{y - 40}" r="7.5" fill="{{page}}" stroke="{{ink}}" stroke-width="1.8"/>'
-    out += ink([(x + 69, y - 40), (x + 73, y - 45)], 2.2, 0.1, color='red')
-    out += ink([(x + 8, y - 10), (x + 40, y - 11)], 1.4) + ink([(x + 60, y - 12), (x + 76, y - 12)], 1.4)
-    out += ink([(x + 62, y - 65), (x + 63, y - 80), (x + 58, y - 88), (x + 65, y - 95)], 2)     # aerial
-    return out
+def snowman(x=676, y=222):
+    out = ball(x, y - 18, 27, 19) + ball(x + 2, y - 47, 18, 15) + ball(x - 3, y - 71, 13, 12)
+    # leaning back a bit, one glance at that hill
+    out += dot(x - 11, y - 74, 1.8) + dot(x - 4, y - 74, 1.8)
+    out += ink([(x - 12, y - 64), (x - 7, y - 66), (x - 1, y - 63)], 1.7, 0.2)
+    out += ink([(x - 7, y - 70), (x - 21, y - 68)], 3.4, 0.2, color='red')
+    out += ink([(x - 14, y - 50), (x - 27, y - 61), (x - 37, y - 77)], 2.2) + ink([(x - 32, y - 68), (x - 42, y - 70)], 1.7)
+    out += ink([(x + 18, y - 50), (x + 32, y - 60), (x + 38, y - 76)], 2.2) + ink([(x + 34, y - 65), (x + 44, y - 68)], 1.7)
+    return out + dot(x + 1, y - 52) + dot(x + 2, y - 43)
 
 
 # ---------- putting it together ----------
@@ -221,7 +202,7 @@ def boil(draw):
 
 
 def ride_path():
-    return [p for p in curve(HILL, 4) if 112 <= p[0] <= 506]
+    return [p for p in curve(HILL, 4) if 122 <= p[0] <= 575]
 
 
 def when(u):
@@ -253,23 +234,11 @@ def sled_ride():
 
 
 def rider():
-    calm, whee = boil(lambda: kid(False)), boil(lambda: flying_snow() + kid(True))
+    def pair(going):
+        return f'<g transform="translate(-19 16)">{kid(going)}</g>{dog(going)}'
+
+    calm, whee = boil(lambda: pair(False)), boil(lambda: flying_snow() + pair(True))
     return f'<g class="calm">{calm}</g><g class="whee">{whee}</g>'
-
-
-def loose_pages():
-    out = ''
-    for i, (x, y) in enumerate(((236, 74), (322, 100), (404, 122))):
-        rnd.seed(i)
-        sheet = [(x, y), (x + 13, y - 4), (x + 17, y + 12), (x + 4, y + 16)]
-        lines = ink([(x + 4, y + 4), (x + 11, y + 2)], 1.2, 0.1) + ink([(x + 6, y + 9), (x + 12, y + 7)], 1.2, 0.1)
-        out += f'<g class="page" style="animation-delay:{(0.4, 1.1, 1.7)[i]}s">{blob(sheet)}{ink(sheet + sheet[:1], 1.5, 0.3, False)}{lines}</g>'
-    return out
-
-
-def thought(x=777, y=112):
-    return ''.join(f'<circle class="dot" cx="{x + i * 10}" cy="{y}" r="2.6" fill="{{red}}" style="animation-delay:{i * 0.4}s"/>'
-                   for i in range(3))
 
 
 ride, parked = sled_ride()
@@ -285,15 +254,11 @@ STYLE = f'''
 @keyframes whee{{0%{{opacity:0}}35%{{opacity:1}}53%,100%{{opacity:0}}}}
 .trail{{stroke-dasharray:100;animation:trail 16s linear infinite;opacity:0}}
 @keyframes trail{{0%,34%{{stroke-dashoffset:100;opacity:0}}34.1%{{stroke-dashoffset:100;opacity:1}}{groove}90%{{stroke-dashoffset:0;opacity:1}}96%,100%{{stroke-dashoffset:0;opacity:0}}}}
-.page{{animation:page 16s linear infinite;opacity:0}}
-@keyframes page{{0%,36%{{opacity:0;transform:none}}38%{{opacity:1;transform:translate(0,-10px)}}44%{{transform:translate(12px,6px)}}50%{{opacity:1;transform:translate(2px,20px)}}56%,100%{{opacity:0;transform:translate(12px,34px)}}}}
-.dot{{animation:dot 2.4s steps(1) infinite}}
-@keyframes dot{{0%{{opacity:0}}25%{{opacity:1}}85%,100%{{opacity:0}}}}
 @media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.t0{{opacity:1}}}}
 '''
 
-scene = boil(lambda: woods() + hill() + tufts() + box() + snowman())
-scene += trail() + loose_pages() + thought() + f'<g class="sled">{boil(sled)}{rider()}</g>'
+scene = boil(lambda: woods() + hill() + tufts() + fence() + snowman())
+scene += trail() + f'<g class="sled">{boil(sled)}{rider()}</g>'
 
 assets = Path(__file__).resolve().parent.parent / 'assets'
 for name, colors in THEMES.items():
