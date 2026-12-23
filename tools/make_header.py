@@ -1,133 +1,224 @@
-"""Draws the header: a desk at night. Run: python3 tools/make_header.py"""
+"""Draws the header: a snowy hill, in wobbly ink. Run: python3 tools/make_header.py"""
+import math
 import random
 from pathlib import Path
 
-W, H, S = 220, 66, 4          # art pixels, and how big each one is drawn
-DESK = 57
+W, H = 880, 270
 THEMES = {
-    'dark':  dict(far='#1b2233', near='#252e45', window='#46527a', line='#8d9ac4', body='#161b28',
-                  paper='#c3cbe6', accent='#9db4ff', star='#46527a'),
-    'light': dict(far='#eceff8', near='#dde3f3', window='#b9c4e6', line='#54628f', body='#ffffff',
-                  paper='#ffffff', accent='#4a69e2', star='#c3cce8'),
+    'dark':  dict(ink='#e6edf3', page='#0d1117', red='#ff6b57'),
+    'light': dict(ink='#1f2328', page='#ffffff', red='#d93f2e'),
+}
+HILL = [(-10, 66), (60, 60), (130, 66), (185, 104), (225, 118), (262, 112), (312, 146), (352, 168),
+        (386, 160), (430, 196), (480, 218), (560, 222), (700, 220), (800, 224), (890, 220)]
+rnd = random.Random()
+
+
+# ---------- a pen that can't hold still ----------
+def curve(pts, step=5):
+    """A smooth line through the points, as evenly spaced dots."""
+    p = [pts[0]] + list(pts) + [pts[-1]]
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        n = max(2, int(math.dist(b, c) / step))
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
+                                    + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
+    return out + [pts[-1]]
+
+
+def ink(pts, width=2.4, wobble=0.7, smooth=True, color='ink', taper=True):
+    """One brush stroke: it wanders a little, and swells in the middle."""
+    dots = curve(pts) if smooth else [q for a, b in zip(pts, pts[1:]) for q in curve([a, b], 9)]
+    phase, phase2 = rnd.uniform(0, 7), rnd.uniform(0, 7)
+    left, right = [], []
+    for i, (x, y) in enumerate(dots):
+        x0, y0 = dots[max(0, i - 1)]
+        x1, y1 = dots[min(len(dots) - 1, i + 1)]
+        d = math.hypot(x1 - x0, y1 - y0) or 1
+        nx, ny = -(y1 - y0) / d, (x1 - x0) / d
+        off = wobble * (math.sin(i * 0.55 + phase) + 0.6 * math.sin(i * 1.3 + phase2)) * 0.6
+        u = i / max(1, len(dots) - 1)
+        w = width / 2 * (0.8 + 0.25 * math.sin(i * 0.3 + phase2))
+        if taper:
+            w *= 0.4 + 0.6 * min(1, 5 * u, 5 * (1 - u))
+        left.append(f'{x + nx * (off + w):.1f} {y + ny * (off + w):.1f}')
+        right.append(f'{x + nx * (off - w):.1f} {y + ny * (off - w):.1f}')
+    return f'<path fill="{{{color}}}" d="M{"L".join(left + right[::-1])}Z"/>'
+
+
+def blob(pts, color='page'):
+    return f'<path fill="{{{color}}}" d="M{"L".join(f"{x:.1f} {y:.1f}" for x, y in pts)}Z"/>'
+
+
+def ball(x, y, rx, ry):
+    """A snowball: the ends of the circle never quite meet."""
+    a0 = rnd.uniform(-2.2, -1.9)
+    ring = [(x + rx * math.cos(a0 + a), y + ry * math.sin(a0 + a)) for a in [i * 0.42 for i in range(16)]]
+    return blob(curve(ring)) + ink(ring)
+
+
+def dot(x, y, r=1.7):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{{ink}}"/>'
+
+
+LETTERS = {
+    'L': [[(0, 0), (0, 10), (5, 10)]],
+    'O': [[(3, 0), (0, 4), (1, 9), (4, 10), (6, 6), (5, 1), (2, 0)]],
+    'C': [[(6, 2), (3, 0), (0, 4), (1, 9), (4, 10), (6, 9)]],
+    'A': [[(0, 10), (3, 0), (6, 10)], [(1, 7), (5, 7)]],
+    'M': [[(0, 10), (1, 0), (3.5, 6), (6, 0), (7, 10)]],
+    'D': [[(0, 0), (0, 10), (4, 9), (6, 5), (4, 1), (0, 0)]],
+    'E': [[(5, 0), (0, 0), (0, 10), (5, 10)], [(0, 5), (4, 5)]],
 }
 
 
-def rect(x, y, w, h, c, extra=''):
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{c}"{extra}/>'
-
-
-def blink(name, seconds, delay):
-    return f' class="{name}" style="animation-duration:{seconds:.1f}s;animation-delay:-{delay:.1f}s"'
-
-
-def skyline(t, rnd):
-    """Two rows of buildings. The front rooftops are also a price chart."""
-    out = []
-    x = 0
-    while x < W:
-        w = rnd.randint(7, 13)
-        h = rnd.randint(14, 30)
-        out.append(rect(x, DESK - h, min(w, W - x), h, t['far']))
-        x += w
-    x, level, roofs = 0, 13, []
-    while x < W:
-        w = min(rnd.randint(8, 14), W - x)
-        level = max(9, min(37, level + rnd.choice([-4, -2, 1, 3, 5])))
-        top = DESK - level
-        out.append(rect(x, top, w, level, t['near']))
-        for wy in range(top + 3, DESK - 2, 4):
-            for wx in range(x + 2, x + w - 2, 3):
-                if rnd.random() < 0.34:
-                    lit = blink('lamp', rnd.uniform(9, 22), rnd.uniform(0, 22)) if rnd.random() < 0.4 else ''
-                    out.append(rect(wx, wy, 1, 2, t['window'], lit))
-        roofs.append((x, w, top))
-        x += w
-    path = f'M0 {roofs[0][2] - 0.5}'
-    for x, w, top in roofs:
-        path += f'V{top - 0.5}H{x + w}'
-    out.append(f'<path d="{path}" fill="none" stroke="{t["accent"]}" pathLength="100" class="chart"/>')
-    out.append(rect(W - 2, roofs[-1][2] - 2, 3, 3, t['accent'], ' class="pulse"'))
+def write(text, x, y, size=1.0):
+    out = ''
+    for ch in text:
+        for s in LETTERS.get(ch, []):
+            out += ink([(x + a * size, y + b * size) for a, b in s], 1.7, 0.25, smooth=False, taper=False)
+        x += (9.4 if ch == 'M' else 8.4) * size
     return out
 
 
-def sky(t, rnd):
-    out = [rect(rnd.randint(4, W - 4), rnd.randint(2, 16), 1, 1, t['star'],
-                blink('lamp', rnd.uniform(5, 12), rnd.uniform(0, 12))) for _ in range(20)]
-    moon = ['..###..', '.###...', '###....', '###....', '###....', '.###..#', '..####.']
-    out += [rect(26 + i, 6 + j, 1, 1, t['line']) for j, row in enumerate(moon) for i, c in enumerate(row) if c == '#']
+# ---------- things ----------
+def hill():
+    return ink(HILL, 3, 0.8, taper=False)
+
+
+def tree(x=58, y=62):
+    out = ink([(x, y), (x + 2, y - 18), (x - 1, y - 40)], 3.6)
+    for a in ([(x + 1, y - 18), (x + 12, y - 28), (x + 15, y - 38)], [(x, y - 26), (x - 11, y - 34), (x - 13, y - 45)],
+              [(x, y - 38), (x + 6, y - 47), (x + 6, y - 54)], [(x + 12, y - 28), (x + 20, y - 30)]):
+        out += ink(a, 1.9)
     return out
 
 
-def outlined(x, y, w, h, t, fill=None):
-    return [rect(x + 1, y, w - 2, h, t['line']), rect(x, y + 1, w, h - 2, t['line']),
-            rect(x + 1, y + 1, w - 2, h - 2, fill or t['body'])]
-
-
-def computer(t, rnd):
-    x, y = 92, DESK - 29
-    out = outlined(x, y, 36, 25, t) + outlined(x + 3, y + 3, 30, 18, t)
-    out += [rect(x + 29, y + 22, 3, 1, t['accent'], ' class="pulse"')]
-    out += [rect(x + 11, y + 25, 14, 2, t['line']), rect(x + 7, y + 27, 22, 2, t['line'])]
-    k = 0                                   # tokens, one after another
-    for row in range(5):
-        tx = x + 5
-        while True:
-            w = rnd.randint(2, 5)
-            if tx + w > x + 31 or (row == 4 and tx > x + 14):
-                break
-            color = t['accent'] if rnd.random() < 0.3 else t['window']
-            out.append(rect(tx, y + 5 + row * 3, w, 1, color, f' class="token" style="animation-delay:{k * 0.28:.2f}s"'))
-            tx += w + 1
-            k += 1
-    out.append(rect(tx, y + 16, 2, 2, t['accent'], ' class="cursor"'))
+def tufts():
+    out = ''
+    for x, y in ((300, 208), (170, 178), (92, 122), (250, 246), (640, 246), (420, 240), (842, 246)):
+        out += ink([(x, y), (x + rnd.uniform(16, 26), y + 2)], 1.5)
     return out
 
 
-def papers(t):
-    out = []
-    for i, dx in enumerate([0, 2, -1, 1]):
-        out += outlined(56 + dx, DESK - 4 - i * 3, 24, 4, t, t['paper'])
-    x, y = 57, DESK - 23                    # the one being read, propped on top
-    out += outlined(x, y, 14, 11, t, t['paper'])
-    out += [rect(x + 2, y + 2, 7, 1, t['accent'])]
-    out += [rect(x + 2, y + 4 + i * 2, w, 1, t['window']) for i, w in enumerate([10, 9, 6])]
+def sled():
+    """Drawn at 0,0; that's the point that touches the snow."""
+    out = ''
+    for i in range(4):                       # overdue reading
+        dx = (-1, 2, 0, 3)[i]
+        y = -13 - i * 4
+        sheet = [(-15 + dx, y), (11 + dx, y), (11 + dx, y - 4), (-15 + dx, y - 4)]
+        out += blob(sheet) + ink(sheet + sheet[:1], 1.4, 0.3, smooth=False)
+    board = [(-22, -9), (17, -9), (17, -13), (-22, -13)]
+    out += blob(board, 'red')
+    out += ink([(-22, -11), (4, -11), (18, -12), (27, -17), (26, -23)], 4, 0.4, color='red')
+    out += ink([(-24, -1), (0, 0), (18, -2), (26, -9)], 2.2, 0.4)
+    return out + ink([(-14, -10), (-14, -1)], 1.8, 0.2) + ink([(9, -10), (9, -1)], 1.8, 0.2)
+
+
+def snowman(x=590, y=222):
+    out = ink([(x + 18, y - 48), (x + 34, y - 58), (x + 50, y - 55)], 2)      # sign arm
+    out += ball(x, y - 18, 27, 19) + ball(x + 2, y - 48, 19, 16) + ball(x - 1, y - 74, 14, 13)
+    # one glance at that hill
+    for ex in (-8, 2):
+        out += f'<circle cx="{x + ex}" cy="{y - 77}" r="3.6" fill="{{page}}" stroke="{{ink}}" stroke-width="1.3"/>'
+        out += dot(x + ex - 1.8, y - 76, 1.4)
+    out += ink([(x - 8, y - 66), (x - 4, y - 68), (x, y - 65), (x + 4, y - 67)], 1.7, 0.2)
+    out += ink([(x - 2, y - 72), (x - 13, y - 70)], 3, 0.2, color='red')
+    out += ink([(x - 16, y - 50), (x - 32, y - 66), (x - 30, y - 77)], 2) + ink([(x - 32, y - 66), (x - 40, y - 70)], 1.7)
+    out += dot(x + 1, y - 52) + dot(x + 2, y - 44)
+    for a, b in ((-7, 0), (0, 3), (5, -1)):                                   # hair, sort of
+        out += ink([(x + a, y - 86), (x + a + b, y - 97)], 1.6, 0.3)
+    # the sign: it only goes up
+    sx, sy = x + 46, y - 62
+    out += ink([(sx, sy + 26), (sx + 1, sy - 6)], 2.2)
+    sign = [(sx - 15, sy - 36), (sx + 23, sy - 39), (sx + 25, sy - 8), (sx - 14, sy - 6)]
+    out += blob(sign) + ink(sign + sign[:1], 2, 0.4, smooth=False)
+    out += ink([(sx - 9, sy - 13), (sx - 2, sy - 20), (sx + 4, sy - 16), (sx + 17, sy - 31)], 2.4, 0.2, False, 'red')
+    return out + ink([(sx + 10, sy - 31), (sx + 17, sy - 31), (sx + 17, sy - 24)], 2, 0.1, False, 'red')
+
+
+def box(x=722, y=223):
+    front = [(x, y - 1), (x + 2, y - 56), (x + 86, y - 58), (x + 85, y)]
+    side = [(x + 85, y), (x + 86, y - 58), (x + 106, y - 70), (x + 105, y - 14)]
+    top = [(x + 2, y - 56), (x + 86, y - 58), (x + 106, y - 70), (x + 24, y - 68)]
+    out = ''
+    for face in (side, top, front):
+        out += blob(face) + ink(face + face[:1], 2.4, 0.6, smooth=False)
+    out += write('LOCAL', x + 10, y - 47, 0.98) + write('MODEL', x + 9, y - 30, 0.98)
+    out += f'<circle cx="{x + 69}" cy="{y - 40}" r="7.5" fill="{{page}}" stroke="{{ink}}" stroke-width="1.8"/>'
+    out += ink([(x + 69, y - 40), (x + 73, y - 45)], 2.2, 0.1, color='red')
+    out += ink([(x + 8, y - 10), (x + 40, y - 11)], 1.4) + ink([(x + 60, y - 12), (x + 76, y - 12)], 1.4)
+    out += ink([(x + 62, y - 65), (x + 63, y - 80), (x + 58, y - 88), (x + 65, y - 95)], 2)     # aerial
     return out
 
 
-def mug(t):
-    x, y = 142, DESK - 9
-    out = [rect(x + 8, y + 2, 3, 5, t['line']), rect(x + 8, y + 3, 2, 3, t['body'])]
-    out += outlined(x, y, 9, 9, t) + [rect(x + 2, y + 3, 5, 1, t['accent'])]
-    for i, (dx, dy) in enumerate([(2, -3), (5, -4), (3, -7)]):
-        out.append(rect(x + dx, y + dy, 1, 2, t['line'], f' class="steam" style="animation-delay:-{i * 1.3}s"'))
+# ---------- putting it together ----------
+def boil(draw):
+    """Three takes of the same drawing, flicked through, so the ink feels alive."""
+    out = ''
+    for i in range(3):
+        rnd.seed(i * 101 + 7)
+        out += f'<g class="take t{i}">{draw()}</g>'
     return out
 
 
-STYLE = '''
-.lamp{animation:lamp 12s steps(1) infinite}
-@keyframes lamp{0%,72%{opacity:1}73%,100%{opacity:.25}}
-.chart{stroke-dasharray:100;animation:chart 5s ease-out both}
-@keyframes chart{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-.pulse,.cursor{animation:pulse 1.6s steps(1) infinite}
-@keyframes pulse{0%,55%{opacity:1}56%,100%{opacity:.15}}
-.token{animation:token 14s steps(1) infinite both}
-@keyframes token{0%{opacity:0}1%,88%{opacity:1}89%,100%{opacity:0}}
-.steam{animation:steam 4s steps(5) infinite}
-@keyframes steam{0%{opacity:0;transform:translateY(2px)}40%{opacity:.8}100%{opacity:0;transform:translateY(-4px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+def sled_ride():
+    """Keyframes that follow the hill: sit there thinking about it, go, regret it, start over."""
+    path = [p for p in curve(HILL, 4) if 112 <= p[0] <= 506]
+    frames = []
+    for i, (x, y) in enumerate(path):
+        a, b = path[max(0, i - 3)], path[min(len(path) - 1, i + 3)]
+        angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        u = i / (len(path) - 1)
+        t = 34 + 16 * (0.55 * math.sqrt(u) + 0.45 * u)
+        if i % 3 == 0 or i == len(path) - 1:
+            frames.append((t, f'transform:translate({x:.1f}px,{y:.1f}px) rotate({angle:.1f}deg)'))
+    start, end = frames[0][1], frames[-1][1]
+    rows = [f'0%{{{start};opacity:0}}4%,34%{{{start};opacity:1}}']
+    rows += [f'{t:.2f}%{{{f};opacity:1}}' for t, f in frames[1:]]
+    return ''.join(rows) + f'93%{{{end};opacity:1}}97%,100%{{{end};opacity:0}}', start
+
+
+def loose_pages():
+    out = ''
+    for i, (x, y) in enumerate(((236, 74), (322, 100), (404, 122))):
+        rnd.seed(i)
+        sheet = [(x, y), (x + 13, y - 4), (x + 17, y + 12), (x + 4, y + 16)]
+        lines = ink([(x + 4, y + 4), (x + 11, y + 2)], 1.2, 0.1) + ink([(x + 6, y + 9), (x + 12, y + 7)], 1.2, 0.1)
+        out += f'<g class="page" style="animation-delay:{(0.4, 1.1, 1.7)[i]}s">{blob(sheet)}{ink(sheet + sheet[:1], 1.5, 0.3, False)}{lines}</g>'
+    return out
+
+
+def thought(x=777, y=112):
+    return ''.join(f'<circle class="dot" cx="{x + i * 10}" cy="{y}" r="2.6" fill="{{red}}" style="animation-delay:{i * 0.4}s"/>'
+                   for i in range(3))
+
+
+ride, parked = sled_ride()
+STYLE = f'''
+.take{{animation:take .66s steps(1) infinite;opacity:0}}
+.t1{{animation-delay:-.44s}}.t2{{animation-delay:-.22s}}
+@keyframes take{{0%{{opacity:1}}33.4%,100%{{opacity:0}}}}
+.sled{{animation:ride 16s linear infinite;{parked}}}
+@keyframes ride{{{ride}}}
+.page{{animation:page 16s linear infinite;opacity:0}}
+@keyframes page{{0%,36%{{opacity:0;transform:none}}38%{{opacity:1;transform:translate(0,-10px)}}44%{{transform:translate(12px,6px)}}50%{{opacity:1;transform:translate(2px,20px)}}56%,100%{{opacity:0;transform:translate(12px,34px)}}}}
+.dot{{animation:dot 2.4s steps(1) infinite}}
+@keyframes dot{{0%{{opacity:0}}25%{{opacity:1}}85%,100%{{opacity:0}}}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.t0{{opacity:1}}}}
 '''
 
-
-def draw(t):
-    rnd = random.Random(19)
-    parts = sky(t, rnd) + skyline(t, rnd)
-    parts += papers(t) + computer(t, rnd) + mug(t)
-    parts += [rect(0, DESK, W, 1, t['line'])]
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H - 6}" width="{W * S}" height="{(H - 6) * S}" '
-            f'shape-rendering="crispEdges"><style>{STYLE}</style>{"".join(parts)}</svg>\n')
-
+scene = boil(lambda: tree() + hill() + tufts() + box() + snowman())
+scene += loose_pages() + thought() + f'<g class="sled">{boil(sled)}</g>'
 
 assets = Path(__file__).resolve().parent.parent / 'assets'
-assets.mkdir(exist_ok=True)
-for name, theme in THEMES.items():
-    (assets / f'desk-{name}.svg').write_text(draw(theme))
+for name, colors in THEMES.items():
+    art = scene
+    for key, value in colors.items():
+        art = art.replace('{' + key + '}', value)
+    (assets / f'hill-{name}.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'
+        f'<style>{STYLE}</style>{art}</svg>\n')
