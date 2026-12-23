@@ -4,9 +4,10 @@ import random
 from pathlib import Path
 
 W, H = 880, 270
+SKY = 30          # extra room above the hill
 THEMES = {
-    'dark':  dict(ink='#e6edf3', page='#0d1117', red='#ff6b57'),
-    'light': dict(ink='#1f2328', page='#ffffff', red='#d93f2e'),
+    'dark':  dict(ink='#e6edf3', page='#0d1117', red='#ff6b57', face='#e6edf3', hair='#0d1117'),
+    'light': dict(ink='#1f2328', page='#ffffff', red='#d93f2e', face='#ffffff', hair='#1f2328'),
 }
 HILL = [(-10, 66), (60, 60), (130, 66), (185, 104), (225, 118), (262, 112), (312, 146), (352, 168),
         (386, 160), (430, 196), (480, 218), (560, 222), (700, 220), (800, 224), (890, 220)]
@@ -28,9 +29,9 @@ def curve(pts, step=5):
     return out + [pts[-1]]
 
 
-def ink(pts, width=2.4, wobble=0.7, smooth=True, color='ink', taper=True):
+def ink(pts, width=2.4, wobble=0.7, smooth=True, color='ink', taper=True, step=5):
     """One brush stroke: it wanders a little, and swells in the middle."""
-    dots = curve(pts) if smooth else [q for a, b in zip(pts, pts[1:]) for q in curve([a, b], 9)]
+    dots = curve(pts, step) if smooth else [q for a, b in zip(pts, pts[1:]) for q in curve([a, b], 9)]
     phase, phase2 = rnd.uniform(0, 7), rnd.uniform(0, 7)
     left, right = [], []
     for i, (x, y) in enumerate(dots):
@@ -118,6 +119,46 @@ def sled():
     return out + ink([(-14, -10), (-14, -1)], 1.8, 0.2) + ink([(9, -10), (9, -1)], 1.8, 0.2)
 
 
+def kid(going):
+    """Sitting on the papers. Polite until the sled moves."""
+    def pen(pts, width, color='ink', **k):
+        return ink(pts, width, 0.25, color=color, step=2, **k)
+
+    if going:                                 # scarf straight out behind him
+        out = pen([(-3, -47), (-13, -50), (-23, -46), (-34, -50)], 5.5, 'red')
+    else:
+        out = pen([(-5, -47), (-11, -43), (-13, -35)], 5.5, 'red')
+    legs = [(1, -32), (9, -35), (15, -33), (18, -27)]
+    out += pen(legs, 8, taper=False) + pen(legs, 4.6, 'page', taper=False)
+    out += pen([(16, -27), (20, -27), (24, -28)], 5, taper=False)
+    coat = [(-9, -29), (-10, -38), (-6, -48), (3, -48), (7, -39), (6, -29), (-9, -29)]
+    out += blob(curve(coat, 2)) + pen(coat, 2)
+    if going:
+        out += pen([(-5, -44), (-13, -54), (-15, -66)], 2.6) + pen([(4, -44), (13, -53), (17, -64)], 2.6)
+        out += dot(-15, -68, 3) + dot(17.5, -66, 3)
+    else:
+        out += pen([(-1, -43), (4, -38), (11, -37)], 2.6) + dot(12, -37, 2.6)
+
+    hx, hy = 1, -58
+    face = [(hx + 10 * math.cos(a * 0.42), hy + 9.5 * math.sin(a * 0.42)) for a in range(16)]
+    out += blob(curve(face, 2), 'face') + pen(face, 1.9)
+    out += pen([(-6, -48), (0, -46), (7, -48)], 5.5, 'red')
+    # a floppy mop that has never met a comb
+    up = 2.5 if going else 0
+    mop = [(hx + 9, hy - 4), (hx + 5, hy - 3), (hx + 2, hy - 6), (hx - 2, hy - 2), (hx - 4, hy - 3), (hx - 6, hy + 3),
+           (hx - 10, hy + 5 - up), (hx - 12 - up, hy), (hx - 11, hy - 6 - up), (hx - 6, hy - 11 - up),
+           (hx, hy - 12 - up), (hx + 6, hy - 11), (hx + 10, hy - 7)]
+    out += blob(curve(mop + mop[:1], 2), 'hair') + pen(mop + mop[:1], 1.7)
+    out += pen([(hx - 4, hy - 11 - up), (hx - 8, hy - 15 - up), (hx - 12, hy - 14 - up)], 1.7)     # that one bit
+    for ex in (3, 7.5):
+        out += f'<circle cx="{hx + ex}" cy="{hy + 0.5}" r="1.3" fill="#1f2328"/>'
+    if going:
+        out += f'<ellipse cx="{hx + 5}" cy="{hy + 5}" rx="2.2" ry="2.7" fill="#1f2328"/>'
+    else:
+        out += f'<path d="M{hx + 3} {hy + 4.8}q2.2 .8 4.4 -.6" fill="none" stroke="#1f2328" stroke-width="1.2" stroke-linecap="round"/>'
+    return out
+
+
 def snowman(x=590, y=222):
     out = ink([(x + 18, y - 48), (x + 34, y - 58), (x + 50, y - 55)], 2)      # sign arm
     out += ball(x, y - 18, 27, 19) + ball(x + 2, y - 48, 19, 16) + ball(x - 1, y - 74, 14, 13)
@@ -182,6 +223,11 @@ def sled_ride():
     return ''.join(rows) + f'93%{{{end};opacity:1}}97%,100%{{{end};opacity:0}}', start
 
 
+def rider():
+    calm, whee = boil(lambda: kid(False)), boil(lambda: kid(True))
+    return f'<g class="calm">{calm}</g><g class="whee">{whee}</g>'
+
+
 def loose_pages():
     out = ''
     for i, (x, y) in enumerate(((236, 74), (322, 100), (404, 122))):
@@ -204,6 +250,9 @@ STYLE = f'''
 @keyframes take{{0%{{opacity:1}}33.4%,100%{{opacity:0}}}}
 .sled{{animation:ride 16s linear infinite;{parked}}}
 @keyframes ride{{{ride}}}
+.calm{{animation:calm 16s steps(1) infinite}}.whee{{animation:whee 16s steps(1) infinite;opacity:0}}
+@keyframes calm{{0%{{opacity:1}}35%{{opacity:0}}53%,100%{{opacity:1}}}}
+@keyframes whee{{0%{{opacity:0}}35%{{opacity:1}}53%,100%{{opacity:0}}}}
 .page{{animation:page 16s linear infinite;opacity:0}}
 @keyframes page{{0%,36%{{opacity:0;transform:none}}38%{{opacity:1;transform:translate(0,-10px)}}44%{{transform:translate(12px,6px)}}50%{{opacity:1;transform:translate(2px,20px)}}56%,100%{{opacity:0;transform:translate(12px,34px)}}}}
 .dot{{animation:dot 2.4s steps(1) infinite}}
@@ -212,7 +261,7 @@ STYLE = f'''
 '''
 
 scene = boil(lambda: tree() + hill() + tufts() + box() + snowman())
-scene += loose_pages() + thought() + f'<g class="sled">{boil(sled)}</g>'
+scene += loose_pages() + thought() + f'<g class="sled">{boil(sled)}{rider()}</g>'
 
 assets = Path(__file__).resolve().parent.parent / 'assets'
 for name, colors in THEMES.items():
@@ -220,5 +269,5 @@ for name, colors in THEMES.items():
     for key, value in colors.items():
         art = art.replace('{' + key + '}', value)
     (assets / f'hill-{name}.svg').write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {-SKY} {W} {H + SKY}" width="{W}" height="{H + SKY}">'
         f'<style>{STYLE}</style>{art}</svg>\n')
