@@ -11,6 +11,6 @@ hey, i'm arnav.
 
 lately i've local models, research, and fintech, a bit general but it does the job!
 
-<sub>[tally](https://github.com/Hobbs2k8/Tally) &nbsp;·&nbsp; [carpion](https://github.com/Hobbs2k8/Carpion) &nbsp;·&nbsp; [email](mailto:arnav.kakarala@gmail.com)</sub>
+<sub>[linkedin](https://linkedin.com/in/arnavkakarala) &nbsp;·&nbsp; [email](mailto:arnav.kakarala@gmail.com)</sub>
 
 </div>
